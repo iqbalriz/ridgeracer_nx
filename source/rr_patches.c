@@ -1,0 +1,87 @@
+/* rr_patches.c -- fixes to the game's own code, applied after it is mapped.
+ *
+ * CTutorialGUI::OnGuiAction (libRidgeRacer.so 2.3.7, 0x358564): a tap on the
+ * tutorial panel puts the next queued message into the panel's label,
+ * CTutorialGUI+12, found once by name (LTutorialText) when the panel is made.
+ * On the Switch that lookup comes back empty (the label sits inside a Sprite
+ * of the TTutorialPanel template) and the call through the empty pointer was
+ * a data abort at 0x358608. The thunk below does what the original five
+ * instructions did, but skips the call when there is no label; the game goes
+ * on to the next message as before.
+ *
+ * Every patch checks the bytes it replaces first, so another build of the
+ * library is left alone (logged). MIT.
+ */
+#include <stdint.h>
+#include <string.h>
+#include <switch.h>
+
+#include "so_util.h"
+#include "util.h"
+
+void rr_apply_patches(so_module *game);
+
+/* where the thunk returns to: 0x358614 in the loaded library */
+uintptr_t g_rr_tut_ret;
+void rr_tut_thunk(void);
+
+/* entry: r4 = this, r3 = the message queue's front (a std::string*) */
+__asm__(".arm\n"
+        ".global rr_tut_thunk\n"
+        ".type rr_tut_thunk, %function\n"
+        "rr_tut_thunk:\n"
+        "  ldr r0, [r4, #12]\n"   /* the label */
+        "  ldr r1, [r3]\n"        /* the text */
+        "  cmp r0, #0\n"
+        "  beq 1f\n"
+        "  ldr ip, [r0]\n"
+        "  ldr ip, [ip, #136]\n"  /* its SetText */
+        "  blx ip\n"
+        "1:\n"
+        "  ldr ip, =g_rr_tut_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
+
+/* Diagnostics: CTrackScene::SetState (0x27b5e0) logs each race state the
+ * game goes to (0 intro ... 6), then runs on. */
+uintptr_t g_rr_state_ret;
+void rr_state_thunk(void);
+void rr_log_state(void *scene, int state);
+void rr_log_state(void *scene, int state) {
+  static unsigned n;
+  if (n++ < 64)
+    debugPrintf("[race] scene %p: state %d\n", scene, state);
+}
+__asm__(".arm\n"
+        ".global rr_state_thunk\n"
+        ".type rr_state_thunk, %function\n"
+        "rr_state_thunk:\n"
+        "  push {r0-r3, ip, lr}\n"
+        "  bl rr_log_state\n"
+        "  pop {r0-r3, ip, lr}\n"
+        "  push {r4, r5, r6, r7, r8, r9, sl, fp, lr}\n" /* the two replaced */
+        "  add fp, sp, #32\n"
+        "  ldr ip, =g_rr_state_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
+
+static const uint32_t k_tut_orig[5] = {0xe590000c, 0xe5931000, 0xe5903000, 0xe5933088, 0xe12fff33};
+
+void rr_apply_patches(so_module *game) {
+  const uintptr_t base = (uintptr_t)game->load_virtbase;
+  const uintptr_t at = base + 0x358600;
+  if (memcmp((const void *)at, k_tut_orig, sizeof k_tut_orig) != 0) {
+    debugPrintf("[patch] CTutorialGUI::OnGuiAction: other code at 0x358600, not patched\n");
+    return;
+  }
+  static const uint32_t k_state_orig[2] = {0xe92d4ff0, 0xe28db020};
+  if (memcmp((const void *)(base + 0x27b5e0), k_state_orig, sizeof k_state_orig) == 0) {
+    g_rr_state_ret = base + 0x27b5e8;
+    hook_arm(base + 0x27b5e0, (uintptr_t)&rr_state_thunk);
+  }
+  g_rr_tut_ret = base + 0x358614;
+  hook_arm(at, (uintptr_t)&rr_tut_thunk);
+  debugPrintf("[patch] CTutorialGUI::OnGuiAction: an empty tutorial label is skipped\n");
+}
