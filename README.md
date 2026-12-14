@@ -40,6 +40,7 @@ Because the Tegra X1 CPU in the Nintendo Switch natively supports 32-bit ARM (AA
 - **Sound:** The game's music and effects through FMOD Ex, played on the Switch's audio output.
 - **Intro movie:** The intro (H.264 MP4) plays at the start (decoded by FFmpeg, LGPL). Any button or a touch skips it, and the press does not reach the language screen behind it.
 - **Saves & HOME menu:** Your career, cars and settings are saved in the game's folder on the SD card; HOME and sleep pause and resume the game.
+- **SaltyNX overlays:** With [SaltyNX](https://github.com/masagrator/SaltyNX) installed, the frame rate and resolution show in Status Monitor and its forks (written by the android32 runtime's `rt_saltynx.c`).
 - **One NRO:** The game is a single 32-bit NRO (android32 v2): start it from Sphaira's Homebrew list, or make a HOME menu forwarder for it. Hold **+** and **−** together for a second to close it.
 
 ---
@@ -194,6 +195,8 @@ The online parts are switched off: multiplayer, the game's server (news, special
 - **[aks796](https://github.com/aks796)**: For the [`android32`](https://github.com/aks796/android32) runtime, [`libnx32`](https://github.com/aks796/libnx32), [`mesa32`](https://github.com/aks796/mesa32), [`ffmpeg32`](https://github.com/aks796/ffmpeg32), and the [`flappybirdsfamily_nx`](https://github.com/aks796/flappybirdsfamily_nx) reference port this family of ports started from.
 - **[aks796](https://github.com/aks796)** again, for the movie player of [`pvz_touch_nx`](https://github.com/aks796/pvz_touch_nx) (`pvz_video.c`, MIT), which `rr_video.c` is adapted from.
 - **FFmpeg**: The MP4 demuxer and the H.264 and AAC decoders that play the intro (LGPL v2.1+, linked statically; source at ffmpeg.org).
+- **[masagrator](https://github.com/masagrator)**: For SaltyNX and its NX-FPS shared block, which the overlays read.
+- **[StevensND](https://github.com/StevensND)**: For documenting in [`nfsmw-nx`](https://github.com/StevensND/nfsmw-nx) how a homebrew program can feed SaltyNX's overlays; the android32 runtime's `rt_saltynx.c` (GPL-3.0) is a port of that template.
 - **Firelight Technologies**: FMOD Ex, the game's own sound engine (part of the game, not of this project).
 - **Andy Nguyen (TheOfficialFloW) & fgsfds**: Dynamic `.so` loader implementations.
 - **xerpi**: For `vita2hos`, pioneer of AArch32 native execution on Switch.
@@ -205,5 +208,5 @@ The online parts are switched off: multiplayer, the game's server (news, special
 
 ## License
 
-This project's own source is licensed under the [MIT License](LICENSE). The released NRO links FFmpeg statically (LGPL v2.1+); its source is at ffmpeg.org, and this repository has everything needed to relink the port against another build of it.
+This project's own source is licensed under the [MIT License](LICENSE). The released NRO also contains the android32 runtime's `rt_saltynx.c`, which is GPL-3.0 (a port of StevensND's nfsmw-nx SaltyNX template), so the NRO as a whole is distributed under the GPL-3.0; its full source is this repository with its `runtime` submodule. It also links FFmpeg statically (LGPL v2.1+, source at ffmpeg.org).
 The game is by Namco Bandai Games and Invictus Games. This project is not affiliated with or endorsed by Bandai Namco Entertainment, Invictus Games or Nintendo.
