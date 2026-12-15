@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="launcher/icon.jpg" alt="Ridge Racer Slipstream" width="160">
+<img src="launcher/icon.jpg" alt="Ridge Racer Slipstream Premium" width="160">
 
 # ridgeracer_nx
 
-**Ridge Racer Slipstream for Nintendo Switch**
+**Ridge Racer Slipstream Premium for Nintendo Switch**
 
 An unofficial Nintendo Switch native wrapper for the 32-bit Android release of  
-**Ridge Racer Slipstream** (Namco Bandai Games / Invictus Games, 2013).
+**Ridge Racer Slipstream Premium**, the fan mod by Techboy1997 of Ridge Racer Slipstream (Namco Bandai Games / Invictus Games, 2013).
 
 [![Nintendo Switch](https://img.shields.io/badge/Nintendo_Switch-Homebrew-E60012?style=for-the-badge&logo=nintendoswitch&logoColor=white)](#)
 [![Version](https://img.shields.io/badge/Version-0.1.0-4C8BF5?style=for-the-badge)](#)
