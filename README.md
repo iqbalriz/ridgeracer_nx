@@ -22,6 +22,9 @@ An unofficial Nintendo Switch native wrapper for the 32-bit Android release of
 
 `ridgeracer_nx` is a native wrapper that runs the 32-bit ARM Android build of **Ridge Racer Slipstream 2.3.7** (`com.namcobandaigames.ridgeracerss`, versionCode 2314, armeabi-v7a) on Nintendo Switch.
 
+> [!IMPORTANT]
+> **This port was made and tested with the *Ridge Racer Slipstream Premium* mod by Techboy1997**, which is based on the last Android release, 2.3.7. The mod keeps the original package name and versionCode and the game's own native libraries, so an unmodified 2.3.7 copy is expected to work too, but it has not been tested. Older versions (another versionCode, another OBB name) will not work.
+
 It loads the game's original `libRidgeRacer.so` (Invictus Games' own engine, a NativeActivity) together with its FMOD Ex sound libraries, and recreates what Android and the game's Java side did: the OpenGL ES 2 context, the activity and its input queue, the game controller the game polls, the expansion file (OBB), the intro movie, the sound output and the answers the game asks of a phone.
 
 Because the Tegra X1 CPU in the Nintendo Switch natively supports 32-bit ARM (AArch32) execution, the game code runs **directly on the hardware at full native speed**, with no CPU emulation.
@@ -50,8 +53,9 @@ Because the Tegra X1 CPU in the Nintendo Switch natively supports 32-bit ARM (AA
 ### For Players
 - A Nintendo Switch running **Atmosphère** custom firmware.
 - [Sphaira](https://github.com/NaGaa95/sphaira/releases) **1.1.3 or newer**, opened from its own forwarder (not from the Album or hbmenu): it starts 32-bit NROs.
-- A copy of **Ridge Racer Slipstream 2.3.7** for Android (`com.namcobandaigames.ridgeracerss`, versionCode 2314), the APK with `lib/armeabi-v7a/libRidgeRacer.so` inside. The name of the APK does not matter.
+- A copy of **Ridge Racer Slipstream 2.3.7** for Android (tested with Techboy1997's Premium mod of it) (`com.namcobandaigames.ridgeracerss`, versionCode 2314), the APK with `lib/armeabi-v7a/libRidgeRacer.so` inside. The name of the APK does not matter.
 - Its expansion file, `main.2314.com.namcobandaigames.ridgeracerss.obb` (about 1 GB), from `Android/obb/com.namcobandaigames.ridgeracerss/` on an Android device. The APK alone does not contain the tracks, cars and sounds.
+- **Using the Techboy1997 Premium mod?** It comes as two APKs: the game APK (about 32 MB) and an *OBB Installer* APK (about 1 GB). Copy only the game APK to the Switch. The OBB is inside the installer: open it with 7-Zip, open `assets/apkobb.zip` inside it, and extract `main.2314.com.namcobandaigames.ridgeracerss.obb`. (If the installer APK ends up in the folder anyway, the port ignores it: it only uses the APK that contains `libRidgeRacer.so`.)
 
 ---
 
