@@ -105,8 +105,7 @@ The first start unpacks the game's libraries from the APK (a few seconds, with a
 | **ZL** | | Brake |
 | **L / R / Y** | | Nitro |
 | **X** | | Change the camera |
-| **− (Minus)** | | Pause menu |
-| **+ (Plus)** | Nothing (on its own) | Nothing (on its own) |
+| **+ / − (Plus / Minus)** | | Pause menu |
 | **+ and − held for a second** | Close the game | Close the game |
 
 The intro movie is skipped with any button or a touch.

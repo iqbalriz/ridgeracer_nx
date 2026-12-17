@@ -265,8 +265,8 @@ void rr_input_block(int on) {
 }
 
 /* Android's key codes, by what the button means on the Switch: A confirms, B
- * goes back, Y and X by their place (left / top). Minus is the game's pause
- * (START); Plus is left alone (with Minus, held, it closes the port). */
+ * goes back, Y and X by their place (left / top). Minus and Plus are both the
+ * game's pause (START); held together they close the port. */
 static const struct {
   u64 button;
   int key;
@@ -277,7 +277,7 @@ static const struct {
     {HidNpadButton_ZL, 104 /* L2 */},       {HidNpadButton_ZR, 105 /* R2 */},
     {HidNpadButton_Up, 19},                 {HidNpadButton_Down, 20},
     {HidNpadButton_Left, 21},               {HidNpadButton_Right, 22},
-    {HidNpadButton_Minus, 108 /* START */},
+    {HidNpadButton_Minus, 108 /* START */}, {HidNpadButton_Plus, 108 /* START */},
     {HidNpadButton_ZR, 96 /* gas, as A */},
 };
 
