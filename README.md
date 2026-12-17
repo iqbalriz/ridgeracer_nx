@@ -142,6 +142,7 @@ The online parts are switched off: multiplayer, the game's server (news, special
 - **A crash in the tutorial.** A tap on the tutorial's info bar sets a text label that the game's layout does not have; the call is skipped when the label is missing (`source/rr_patches.c`).
 - **A crash when moving the right stick on the add-on screen.** The game turns the right stick into four extra menu moves, but its menus only know the four D-Pad directions, and the lookup for any other move read outside its table. Those moves now lead nowhere (`source/rr_patches.c`).
 - **Get Now could only be touched.** After an upgrade is ordered, its Buy button is replaced by Get Now, which the game never added to the D-Pad navigation. The Buy button's place now presses Get Now while it is shown, so A works there (`source/rr_patches.c`).
+- **Get Now did nothing in a normal save.** The Premium mod makes deliveries free and instant by emptying `PlayerProfile::GetItemDeliverySpeedUpCost`, but that leaves the price it should return unset, so Get Now compared leftover stack data against the player's money and often did nothing (the mod also removed the "can't afford" popup). The function now returns a real price of zero (`source/rr_patches.c`).
 
 ---
 

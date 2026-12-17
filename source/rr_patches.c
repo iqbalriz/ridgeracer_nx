@@ -143,6 +143,36 @@ __asm__(".arm\n"
         "  bx ip\n"
         ".ltorg\n");
 
+/*
+ * PlayerProfile::GetItemDeliverySpeedUpCost(GameID) returns a Currency
+ * through the pointer in r0. The Premium mod made it "mov r0, #0; bx lr"
+ * (deliveries take 0 s, so speeding one up is meant to be free), which
+ * leaves the caller's Currency unfilled. CCarSelectionGUI::SpeedUpDelivery
+ * then checks whatever was on the stack against the player's money: when
+ * that is more than the player has, Get Now does nothing (the mod also
+ * emptied the can't-afford popup). A tap and a button press reach it with
+ * different stacks, which is why Get Now worked by touch but not with A.
+ * Fill in the price the mod meant: zero, via Currency::CreatePrice(0, 0, 0).
+ */
+uintptr_t g_rr_create_price;
+void rr_cost_thunk(void);
+/* entry: r0 = the Currency to fill in */
+__asm__(".arm\n"
+        ".global rr_cost_thunk\n"
+        ".type rr_cost_thunk, %function\n"
+        "rr_cost_thunk:\n"
+        "  push {r4, lr}\n"
+        "  mov r4, r0\n"
+        "  mov r1, #0\n"
+        "  mov r2, #0\n"
+        "  mov r3, #0\n"
+        "  ldr ip, =g_rr_create_price\n"
+        "  ldr ip, [ip]\n"
+        "  blx ip\n"
+        "  mov r0, r4\n"
+        "  pop {r4, pc}\n"
+        ".ltorg\n");
+
 static const uint32_t k_tut_orig[5] = {0xe590000c, 0xe5931000, 0xe5903000, 0xe5933088, 0xe12fff33};
 
 void rr_apply_patches(so_module *game) {
@@ -172,6 +202,16 @@ void rr_apply_patches(so_module *game) {
     debugPrintf("[patch] upgrade screen: Get Now joins the D-Pad graph\n");
   } else {
     debugPrintf("[patch] upgrade screen: other code at 0x3a8fe8, not patched\n");
+  }
+  static const uint32_t k_cost_orig[2] = {0xe3a00000, 0xe12fff1e}; /* the mod's stub */
+  static const uint32_t k_price_orig[2] = {0xe92d0830, 0xe3a05000};
+  if (memcmp((const void *)(base + 0x2ad644), k_cost_orig, sizeof k_cost_orig) == 0 &&
+      memcmp((const void *)(base + 0x2914f8), k_price_orig, sizeof k_price_orig) == 0) {
+    g_rr_create_price = base + 0x2914f8;
+    hook_arm(base + 0x2ad644, (uintptr_t)&rr_cost_thunk);
+    debugPrintf("[patch] PlayerProfile::GetItemDeliverySpeedUpCost: returns a real zero price\n");
+  } else {
+    debugPrintf("[patch] PlayerProfile::GetItemDeliverySpeedUpCost: other code at 0x2ad644, not patched\n");
   }
   g_rr_tut_ret = base + 0x358614;
   hook_arm(at, (uintptr_t)&rr_tut_thunk);
