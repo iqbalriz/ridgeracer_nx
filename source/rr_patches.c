@@ -17,6 +17,14 @@
  * (MenuControllerConsumable). The thunk answers "no slot that way" for any
  * transition past 3, which every caller already handles.
  *
+ * MenuControllerPage_CarSelectionGUI::ChangeView_TunningView (0x3a8fe8): the
+ * D-Pad graph of the upgrade screen. After an upgrade is bought its Buy
+ * button (CCarSelectionGUI+0xbc) is hidden and a Get Now button (+0x1f0) is
+ * shown in its place, but Get Now has no place in the graph: only touch
+ * reached it. After each rebuild the Buy button's slot (page+0x50) is pointed
+ * at Get Now while Buy is hidden and Get Now is shown, and back at Buy
+ * otherwise, so A on that place presses whichever button is there.
+ *
  * Every patch checks the bytes it replaces first, so another build of the
  * library is left alone (logged). MIT.
  */
@@ -92,6 +100,49 @@ __asm__(".arm\n"
         "  bx ip\n"
         ".ltorg\n");
 
+uintptr_t g_rr_tv_ret;
+void rr_tv_thunk(void);
+void rr_getnow_fix(uint8_t *page);
+static int frame_shown(const uint8_t *f) {
+  for (int depth = 0; f && depth < 64; depth++, f = *(const uint8_t *const *)(f + 16))
+    if (!f[12])
+      return 0;
+  return 1;
+}
+void rr_getnow_fix(uint8_t *page) {
+  uint8_t *gui = *(uint8_t **)(page + 0x2c);
+  uint8_t *slot = *(uint8_t **)(page + 0x50);
+  if (!gui || !slot)
+    return;
+  uint8_t *buy = *(uint8_t **)(gui + 0xbc), *now = *(uint8_t **)(gui + 0x1f0);
+  if (!buy || !now)
+    return;
+  uint8_t *want = !frame_shown(buy) && frame_shown(now) ? now : buy;
+  uint8_t **frame = (uint8_t **)(slot + 12);
+  if (*frame != want) {
+    debugPrintf("[patch] upgrade screen: the Buy place now presses %s\n", want == now ? "Get Now" : "Buy");
+    *frame = want;
+  }
+}
+/* entry: r0 = the page, r1-r3 the view's arguments */
+__asm__(".arm\n"
+        ".global rr_tv_thunk\n"
+        ".type rr_tv_thunk, %function\n"
+        "rr_tv_thunk:\n"
+        "  push {r4, lr}\n"
+        "  mov r4, r0\n"
+        "  bl 1f\n"
+        "  mov r0, r4\n"
+        "  bl rr_getnow_fix\n"
+        "  pop {r4, pc}\n"
+        "1:\n"
+        "  sub ip, r1, #1\n" /* the two replaced */
+        "  cmp ip, #2\n"
+        "  ldr ip, =g_rr_tv_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
+
 static const uint32_t k_tut_orig[5] = {0xe590000c, 0xe5931000, 0xe5903000, 0xe5933088, 0xe12fff33};
 
 void rr_apply_patches(so_module *game) {
@@ -113,6 +164,14 @@ void rr_apply_patches(so_module *game) {
     debugPrintf("[patch] MenuControllerSlotBase::GetDirection: right-stick transitions lead nowhere\n");
   } else {
     debugPrintf("[patch] MenuControllerSlotBase::GetDirection: other code at 0x3a3b40, not patched\n");
+  }
+  static const uint32_t k_tv_orig[2] = {0xe241c001, 0xe35c0002};
+  if (memcmp((const void *)(base + 0x3a8fe8), k_tv_orig, sizeof k_tv_orig) == 0) {
+    g_rr_tv_ret = base + 0x3a8ff0;
+    hook_arm(base + 0x3a8fe8, (uintptr_t)&rr_tv_thunk);
+    debugPrintf("[patch] upgrade screen: Get Now joins the D-Pad graph\n");
+  } else {
+    debugPrintf("[patch] upgrade screen: other code at 0x3a8fe8, not patched\n");
   }
   g_rr_tut_ret = base + 0x358614;
   hook_arm(at, (uintptr_t)&rr_tut_thunk);
