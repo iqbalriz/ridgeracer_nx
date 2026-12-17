@@ -9,6 +9,14 @@
  * instructions did, but skips the call when there is no label; the game goes
  * on to the next message as before.
  *
+ * MenuControllerSlotBase::GetDirection (0x3a3b40): the menu slot a transition
+ * leads to. Its table has the four D-Pad directions only (DirTransIndex: 0-3,
+ * else -1), but CController::Update also sends transitions 5-8 for the right
+ * stick (Android axes Z and RZ). With -1 the lookup read the words before the
+ * table and called through them: an instruction abort on the add-on screen
+ * (MenuControllerConsumable). The thunk answers "no slot that way" for any
+ * transition past 3, which every caller already handles.
+ *
  * Every patch checks the bytes it replaces first, so another build of the
  * library is left alone (logged). MIT.
  */
@@ -67,6 +75,23 @@ __asm__(".arm\n"
         "  bx ip\n"
         ".ltorg\n");
 
+uintptr_t g_rr_dir_ret;
+void rr_dir_thunk(void);
+/* entry: r0 = the slot, r1 = the transition */
+__asm__(".arm\n"
+        ".global rr_dir_thunk\n"
+        ".type rr_dir_thunk, %function\n"
+        "rr_dir_thunk:\n"
+        "  cmp r1, #3\n"
+        "  movhi r0, #0\n"
+        "  bxhi lr\n"
+        "  push {r3, r4, r5, r6, fp, lr}\n" /* the two replaced */
+        "  add fp, sp, #20\n"
+        "  ldr ip, =g_rr_dir_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
+
 static const uint32_t k_tut_orig[5] = {0xe590000c, 0xe5931000, 0xe5903000, 0xe5933088, 0xe12fff33};
 
 void rr_apply_patches(so_module *game) {
@@ -80,6 +105,14 @@ void rr_apply_patches(so_module *game) {
   if (memcmp((const void *)(base + 0x27b5e0), k_state_orig, sizeof k_state_orig) == 0) {
     g_rr_state_ret = base + 0x27b5e8;
     hook_arm(base + 0x27b5e0, (uintptr_t)&rr_state_thunk);
+  }
+  static const uint32_t k_dir_orig[2] = {0xe92d4878, 0xe28db014};
+  if (memcmp((const void *)(base + 0x3a3b40), k_dir_orig, sizeof k_dir_orig) == 0) {
+    g_rr_dir_ret = base + 0x3a3b48;
+    hook_arm(base + 0x3a3b40, (uintptr_t)&rr_dir_thunk);
+    debugPrintf("[patch] MenuControllerSlotBase::GetDirection: right-stick transitions lead nowhere\n");
+  } else {
+    debugPrintf("[patch] MenuControllerSlotBase::GetDirection: other code at 0x3a3b40, not patched\n");
   }
   g_rr_tut_ret = base + 0x358614;
   hook_arm(at, (uintptr_t)&rr_tut_thunk);
