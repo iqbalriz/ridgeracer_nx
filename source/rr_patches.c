@@ -132,6 +132,9 @@ static void getnow_retarget(uint8_t *page, unsigned slot_off, unsigned buy_off, 
 }
 /* the vtable of MenuControllerPage_CarSelectionGUI, seen when one of its views is built */
 static const void *g_car_page_vt;
+/* a machine screen page whose D-Pad loop is rebuilt once Get Now is gone */
+static uint8_t *g_relink_page;
+uintptr_t g_rr_base_view;
 void rr_getnow_fix(uint8_t *page) {
   g_car_page_vt = *(const void **)page;
   getnow_retarget(page, 0x50, 0xbc, "upgrade screen");
@@ -162,6 +165,14 @@ void rr_dir_getnow(uint8_t *slot) {
   uint8_t *page = slot ? *(uint8_t **)(slot + 4) : NULL;
   if (!page || !g_car_page_vt || *(const void **)page != g_car_page_vt)
     return;
+  if (page == g_relink_page) {
+    uint8_t *gui = *(uint8_t **)(page + 0x2c);
+    if (gui && !frame_shown(*(uint8_t **)(gui + 0x1f0))) {
+      g_relink_page = NULL;
+      debugPrintf("[patch] machine screen: the car arrived, its D-Pad loop is rebuilt\n");
+      ((void (*)(uint8_t *, int, uint8_t *))g_rr_base_view)(page, 0, NULL); /* links only, cursor stays */
+    }
+  }
   getnow_retarget(page, 0x50, 0xbc, "upgrade screen");
   getnow_retarget(page, 0x54, 0x1e8, "machine screen");
 }
@@ -228,6 +239,49 @@ __asm__(".arm\n"
         "  pop {r4, pc}\n"
         ".ltorg\n");
 
+/*
+ * MenuControllerPage_CarSelectionGUI::ChangeControllerGraph (0x3a935c) takes
+ * a confirm (action 32) on Get Now as the upgrade screen's Get Now and builds
+ * the upgrade screen's D-Pad loop, even when Get Now was pressed for a car on
+ * the machine screen. The machine screen then has no loop and the cursor is
+ * lost until the player leaves it. (On a phone Get Now is only tapped, and
+ * a tap needs no loop.) For a car (gui+0x278 clear: no upgrade view), build
+ * the machine screen's loop instead, with the cursor on the car list, and
+ * once more on the first D-Pad move after Get Now is gone.
+ */
+uintptr_t g_rr_ccg_ret;
+void rr_ccg_thunk(void);
+int rr_ccg_car_getnow(uint8_t *page, int action, uint8_t *frame);
+int rr_ccg_car_getnow(uint8_t *page, int action, uint8_t *frame) {
+  if (action != 32 || !frame || !g_car_page_vt || *(const void **)page != g_car_page_vt)
+    return 0;
+  uint8_t *gui = *(uint8_t **)(page + 0x2c);
+  if (!gui || frame != *(uint8_t **)(gui + 0x1f0) || gui[0x278])
+    return 0;
+  debugPrintf("[patch] machine screen: Get Now on a car keeps the machine screen's D-Pad loop\n");
+  ((void (*)(uint8_t *, int, uint8_t *))g_rr_base_view)(page, 1, *(uint8_t **)(gui + 0x5c));
+  /* The car's add-ons, wrench and Race button only show once the screen has
+   * been refreshed, so the loop is built again on the next D-Pad move. */
+  g_relink_page = page;
+  return 1;
+}
+/* entry: r0 = the page, r1 = the action, r2 = the frame */
+__asm__(".arm\n"
+        ".global rr_ccg_thunk\n"
+        ".type rr_ccg_thunk, %function\n"
+        "rr_ccg_thunk:\n"
+        "  push {r0-r3, ip, lr}\n"
+        "  bl rr_ccg_car_getnow\n"
+        "  cmp r0, #0\n"
+        "  pop {r0-r3, ip, lr}\n"
+        "  bxne lr\n"
+        "  cmp r1, #64\n" /* the two replaced */
+        "  push {r4, r5, fp, lr}\n"
+        "  ldr ip, =g_rr_ccg_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
+
 static const uint32_t k_tut_orig[5] = {0xe590000c, 0xe5931000, 0xe5903000, 0xe5933088, 0xe12fff33};
 
 void rr_apply_patches(so_module *game) {
@@ -263,6 +317,13 @@ void rr_apply_patches(so_module *game) {
     g_rr_bv_ret = base + 0x3a906c;
     hook_arm(base + 0x3a9064, (uintptr_t)&rr_bv_thunk);
     debugPrintf("[patch] machine screen: Get Now joins the D-Pad loop\n");
+    static const uint32_t k_ccg_orig[2] = {0xe3510040, 0xe92d4830};
+    if (memcmp((const void *)(base + 0x3a935c), k_ccg_orig, sizeof k_ccg_orig) == 0) {
+      g_rr_base_view = base + 0x3a9064;
+      g_rr_ccg_ret = base + 0x3a9364;
+      hook_arm(base + 0x3a935c, (uintptr_t)&rr_ccg_thunk);
+      debugPrintf("[patch] machine screen: Get Now on a car keeps its D-Pad loop\n");
+    }
   } else {
     debugPrintf("[patch] machine screen: other code at 0x3a9064, not patched\n");
   }
