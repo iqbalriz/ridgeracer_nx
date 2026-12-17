@@ -10,7 +10,7 @@ An unofficial Nintendo Switch native wrapper for the 32-bit Android release of
 **Ridge Racer Slipstream Premium**, the fan mod by Techboy1997 of Ridge Racer Slipstream (Namco Bandai Games / Invictus Games, 2013).
 
 [![Nintendo Switch](https://img.shields.io/badge/Nintendo_Switch-Homebrew-E60012?style=for-the-badge&logo=nintendoswitch&logoColor=white)](#)
-[![Version](https://img.shields.io/badge/Version-0.1.1-4C8BF5?style=for-the-badge)](#)
+[![Version](https://img.shields.io/badge/Version-0.1.2-4C8BF5?style=for-the-badge)](#)
 [![Architecture](https://img.shields.io/badge/AArch32-32--bit_Native-6A1B9A?style=for-the-badge)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
@@ -62,7 +62,7 @@ Because the Tegra X1 CPU in the Nintendo Switch natively supports 32-bit ARM (AA
 ## Installation Guide
 
 1. Download the latest release from the [Releases](../../releases) tab:
-   - `ridgeracer_nx_0.1.1.zip`
+   - `ridgeracer_nx_0.1.2.zip`
 2. Copy the `switch/ridgeracer_nx/` folder from the ZIP to the root of your SD card, so you get:
    ```text
    sdmc:/switch/ridgeracer_nx/
@@ -141,7 +141,7 @@ The online parts are switched off: multiplayer, the game's server (news, special
 - **The OBB read by several threads at once.** The engine reads every file from one shared handle on the OBB, with a seek and then a read and no lock, while more than one thread loads. On a phone the gap between the two is tiny; on the SD card it is not, and files came back wrong (missing textures, a black car). Here each thread keeps its own place in the OBB (`source/rr_obbio.c`).
 - **A crash in the tutorial.** A tap on the tutorial's info bar sets a text label that the game's layout does not have; the call is skipped when the label is missing (`source/rr_patches.c`).
 - **A crash when moving the right stick on the add-on screen.** The game turns the right stick into four extra menu moves, but its menus only know the four D-Pad directions, and the lookup for any other move read outside its table. Those moves now lead nowhere (`source/rr_patches.c`).
-- **Get Now could only be touched.** After an upgrade is ordered, its Buy button is replaced by Get Now, which the game never added to the D-Pad navigation. The Buy button's place now presses Get Now while it is shown, so A works there (`source/rr_patches.c`).
+- **Get Now could only be touched.** After an upgrade or a car is ordered, its Buy button is replaced by Get Now, which the game never added to the D-Pad navigation, and the navigation is not rebuilt when an order is placed. The Buy button's place now presses Get Now while it is shown, on the upgrade screen and on the machine screen, and is checked again on every D-Pad move, so A works there (`source/rr_patches.c`).
 - **Get Now did nothing in a normal save.** The Premium mod makes deliveries free and instant by emptying `PlayerProfile::GetItemDeliverySpeedUpCost`, but that leaves the price it should return unset, so Get Now compared leftover stack data against the player's money and often did nothing (the mod also removed the "can't afford" popup). The function now returns a real price of zero (`source/rr_patches.c`).
 
 ---

@@ -84,6 +84,7 @@ __asm__(".arm\n"
         ".ltorg\n");
 
 uintptr_t g_rr_dir_ret;
+void rr_dir_getnow(uint8_t *slot);
 void rr_dir_thunk(void);
 /* entry: r0 = the slot, r1 = the transition */
 __asm__(".arm\n"
@@ -93,6 +94,9 @@ __asm__(".arm\n"
         "  cmp r1, #3\n"
         "  movhi r0, #0\n"
         "  bxhi lr\n"
+        "  push {r0-r3, ip, lr}\n"
+        "  bl rr_dir_getnow\n"
+        "  pop {r0-r3, ip, lr}\n"
         "  push {r3, r4, r5, r6, fp, lr}\n" /* the two replaced */
         "  add fp, sp, #20\n"
         "  ldr ip, =g_rr_dir_ret\n"
@@ -109,21 +113,72 @@ static int frame_shown(const uint8_t *f) {
       return 0;
   return 1;
 }
-void rr_getnow_fix(uint8_t *page) {
+/* Point the page slot at slot_off at Get Now while its own button (gui+buy_off)
+ * is hidden and Get Now is shown, and back at its own button otherwise. */
+static void getnow_retarget(uint8_t *page, unsigned slot_off, unsigned buy_off, const char *screen) {
   uint8_t *gui = *(uint8_t **)(page + 0x2c);
-  uint8_t *slot = *(uint8_t **)(page + 0x50);
+  uint8_t *slot = *(uint8_t **)(page + slot_off);
   if (!gui || !slot)
     return;
-  uint8_t *buy = *(uint8_t **)(gui + 0xbc), *now = *(uint8_t **)(gui + 0x1f0);
+  uint8_t *buy = *(uint8_t **)(gui + buy_off), *now = *(uint8_t **)(gui + 0x1f0);
   if (!buy || !now)
     return;
   uint8_t *want = !frame_shown(buy) && frame_shown(now) ? now : buy;
   uint8_t **frame = (uint8_t **)(slot + 12);
   if (*frame != want) {
-    debugPrintf("[patch] upgrade screen: the Buy place now presses %s\n", want == now ? "Get Now" : "Buy");
+    debugPrintf("[patch] %s: the Buy place now presses %s\n", screen, want == now ? "Get Now" : "Buy");
     *frame = want;
   }
 }
+/* the vtable of MenuControllerPage_CarSelectionGUI, seen when one of its views is built */
+static const void *g_car_page_vt;
+void rr_getnow_fix(uint8_t *page) {
+  g_car_page_vt = *(const void **)page;
+  getnow_retarget(page, 0x50, 0xbc, "upgrade screen");
+}
+
+/*
+ * The same for a car bought on the machine screen: ChangeView_BaseView
+ * (0x3a9064) links only the visible slots of its list into a D-Pad loop,
+ * and Get Now (page+0x60) is not in that list. The car's Buy button
+ * (page+0x54, gui+0x1e8) is, so it takes Get Now's frame before the loop
+ * is built.
+ */
+uintptr_t g_rr_bv_ret;
+void rr_bv_thunk(void);
+void rr_getnow_base(uint8_t *page);
+void rr_getnow_base(uint8_t *page) {
+  g_car_page_vt = *(const void **)page;
+  getnow_retarget(page, 0x54, 0x1e8, "machine screen");
+}
+/*
+ * A view's D-Pad loop is built only when the view changes, not when an
+ * order turns Buy into Get Now while the player stays on it. So the Buy
+ * places are checked again on every D-Pad move on the car selection page
+ * (MenuControllerSlotBase::GetDirection, slot+4 = its page). The Buy slot
+ * stays linked in the loop, so the cursor reaches it, now showing Get Now.
+ */
+void rr_dir_getnow(uint8_t *slot) {
+  uint8_t *page = slot ? *(uint8_t **)(slot + 4) : NULL;
+  if (!page || !g_car_page_vt || *(const void **)page != g_car_page_vt)
+    return;
+  getnow_retarget(page, 0x50, 0xbc, "upgrade screen");
+  getnow_retarget(page, 0x54, 0x1e8, "machine screen");
+}
+/* entry: r0 = the page, r1-r2 the view's arguments */
+__asm__(".arm\n"
+        ".global rr_bv_thunk\n"
+        ".type rr_bv_thunk, %function\n"
+        "rr_bv_thunk:\n"
+        "  push {r0-r3, ip, lr}\n"
+        "  bl rr_getnow_base\n"
+        "  pop {r0-r3, ip, lr}\n"
+        "  push {r4, r5, r6, fp, lr}\n" /* the two replaced */
+        "  add fp, sp, #16\n"
+        "  ldr ip, =g_rr_bv_ret\n"
+        "  ldr ip, [ip]\n"
+        "  bx ip\n"
+        ".ltorg\n");
 /* entry: r0 = the page, r1-r3 the view's arguments */
 __asm__(".arm\n"
         ".global rr_tv_thunk\n"
@@ -202,6 +257,14 @@ void rr_apply_patches(so_module *game) {
     debugPrintf("[patch] upgrade screen: Get Now joins the D-Pad graph\n");
   } else {
     debugPrintf("[patch] upgrade screen: other code at 0x3a8fe8, not patched\n");
+  }
+  static const uint32_t k_bv_orig[2] = {0xe92d4870, 0xe28db010};
+  if (memcmp((const void *)(base + 0x3a9064), k_bv_orig, sizeof k_bv_orig) == 0) {
+    g_rr_bv_ret = base + 0x3a906c;
+    hook_arm(base + 0x3a9064, (uintptr_t)&rr_bv_thunk);
+    debugPrintf("[patch] machine screen: Get Now joins the D-Pad loop\n");
+  } else {
+    debugPrintf("[patch] machine screen: other code at 0x3a9064, not patched\n");
   }
   static const uint32_t k_cost_orig[2] = {0xe3a00000, 0xe12fff1e}; /* the mod's stub */
   static const uint32_t k_price_orig[2] = {0xe92d0830, 0xe3a05000};
