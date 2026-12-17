@@ -15,7 +15,7 @@
 #---------------------------------------------------------------------------------
 TARGET               := ridgeracer_nx
 PORT_NPDM_PROGRAM_ID := 0x0100A7C3E52B9000
-PORT_NPDM_VERSION    := 0.1.0
+PORT_NPDM_VERSION    := 0.1.1
 PORT_NPDM_MAIN_STACK := 0x400000
 # The intro movie: FFmpeg's MP4 demuxer and H.264 and AAC decoders, built by
 # ffmpeg32's build.sh (LGPL) and copied into portlibs32/. Without them
